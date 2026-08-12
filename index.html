@@ -1545,7 +1545,7 @@ function fcRate(knew) {
       fcMissed.push(card);
       card._countedAsMissed = true;
     }
-    // Put it back near the end (but not last — interleave it)
+    // Put it back near the end (but not last, interleave it)
     card._requeued = true;
     const insertAt = Math.min(fcQueue.length, Math.max(3, Math.floor(fcQueue.length * 0.6)));
     fcQueue.splice(insertAt, 0, card);
@@ -1884,7 +1884,7 @@ function getMapMode() {
 
 document.querySelectorAll('input[name="mapmode"]').forEach(r => r.addEventListener('change', () => initMap()));
 
-// Microstates / small countries that are hard to tap — enlarge stroke for bigger hit area
+// Microstates / small countries that are hard to tap, so enlarge stroke for a bigger hit area
 const SMALL_COUNTRIES = ['ad', 'li', 'lu', 'mc', 'mt', 'me', 'mk', 'sm', 'va'];
 
 // Resolve a clicked path element to a country svgId.
@@ -2004,7 +2004,7 @@ function attachMapPanZoom() {
           mapViewBox.x -= (c.x - panLast.x);
           mapViewBox.y -= (c.y - panLast.y);
           applyMapViewBox();
-          // panLast stays as the previous pre-update point in NEW viewBox space — recompute
+          // panLast stays as the previous pre-update point in NEW viewBox space, so recompute
           panLast = svgCoordsFromEvent(e);
         }
       }
@@ -2164,7 +2164,7 @@ function mapClickHandler(e) {
 
   const clickedData = DATA.find(x => x.svgId === clickedCountryId);
 
-  // In capital mode, clicking shows the country name — the answer is via buttons
+  // In capital mode, clicking shows the country name; the answer is via buttons
   if (mapMode === 'capital') {
     if (clickedData) showMapLabel(target, clickedData.country);
     return;
