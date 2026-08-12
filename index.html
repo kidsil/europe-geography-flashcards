@@ -1887,26 +1887,46 @@ document.querySelectorAll('input[name="mapmode"]').forEach(r => r.addEventListen
 // Microstates / small countries that are hard to tap, so enlarge stroke for a bigger hit area
 const SMALL_COUNTRIES = ['ad', 'li', 'lu', 'mc', 'mt', 'me', 'mk', 'sm', 'va'];
 
+// The source map draws some breakaway/disputed territories as their own paths, separate
+// from the country they sit inside. For a geography quiz they belong to the internationally
+// recognised country, so tapping them should count rather than doing nothing at all.
+const REGION_PARENT = {
+  cy_northern: 'cy',      // Northern Cyprus -> Cyprus
+  ua_donetsk: 'ua',       // Donetsk -> Ukraine
+  ua_luhansk: 'ua',       // Luhansk -> Ukraine
+  md_transnistria: 'md',  // Transnistria -> Moldova
+};
+
 // Resolve a clicked path element to a country svgId.
 // Most countries are direct <path id="xx">. UK is <g id="gb"> containing <path id="gb-gbn"> + <path id="gb-nir">.
 function resolveCountryFromPath(pathEl) {
   if (!pathEl) return null;
   let el = pathEl;
   while (el && el.tagName && el.tagName.toLowerCase() !== 'svg') {
+    if (el.id && REGION_PARENT[el.id]) return REGION_PARENT[el.id];
     if (el.id && DATA.find(d => d.svgId === el.id)) return el.id;
     el = el.parentElement;
   }
   return null;
 }
 
-// Return all <path> elements belonging to a country (handles the gb group).
+// Return all <path> elements belonging to a country: the country's own path (or the
+// gb group's paths) plus any disputed regions drawn separately inside it.
 function getCountryPaths(svgId) {
+  const out = [];
   const el = document.getElementById(svgId);
-  if (!el) return [];
-  if (el.tagName && el.tagName.toLowerCase() === 'g') {
-    return Array.from(el.querySelectorAll('path'));
+  if (el) {
+    if (el.tagName && el.tagName.toLowerCase() === 'g') out.push(...el.querySelectorAll('path'));
+    else out.push(el);
   }
-  return [el];
+  Object.keys(REGION_PARENT).forEach(id => {
+    if (REGION_PARENT[id] !== svgId) return;
+    const sub = document.getElementById(id);
+    if (!sub) return;
+    if (sub.tagName && sub.tagName.toLowerCase() === 'g') out.push(...sub.querySelectorAll('path'));
+    else out.push(sub);
+  });
+  return out;
 }
 
 // ===== MAP ZOOM / PAN =====
