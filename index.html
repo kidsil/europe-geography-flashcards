@@ -1961,12 +1961,16 @@ function attachMapPanZoom() {
   // Pinch / two-finger pan
   let pointers = new Map();
   let pinchStartDist = 0, pinchStartW = 0, pinchStartH = 0, pinchCenterSvg = null;
-  let panLast = null;
+  let panLast = null, panStartClient = null, panEngaged = false;
+  const PAN_THRESHOLD = 5; // px of travel before a drag counts as a pan rather than a tap
 
   container.addEventListener('pointerdown', e => {
-    container.setPointerCapture?.(e.pointerId);
+    // Deliberately no setPointerCapture here. While a pointer is captured the browser
+    // retargets the follow-up click to the capturing element, so the per-country click
+    // handlers would never fire. Capture is taken only once a gesture actually starts.
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2) {
+      pointers.forEach((_, id) => { try { container.setPointerCapture?.(id); } catch (_) {} });
       const [a, b] = [...pointers.values()];
       pinchStartDist = Math.hypot(a.x - b.x, a.y - b.y);
       pinchStartW = mapViewBox.w;
@@ -1974,8 +1978,11 @@ function attachMapPanZoom() {
       const midClient = { clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2 };
       pinchCenterSvg = svgCoordsFromEvent(midClient);
       panLast = null;
+      panEngaged = false;
     } else if (pointers.size === 1) {
       panLast = svgCoordsFromEvent(e);
+      panStartClient = { x: e.clientX, y: e.clientY };
+      panEngaged = false;
     }
   });
 
@@ -1999,6 +2006,15 @@ function attachMapPanZoom() {
     } else if (pointers.size === 1 && panLast && (e.buttons & 1 || e.pointerType !== 'mouse')) {
       // Single-pointer pan only when zoomed in past home, to avoid stealing taps for clicks.
       if (mapViewBox.w < MAP_VIEWBOX_HOME.w * 0.95) {
+        if (!panEngaged) {
+          if (panStartClient &&
+              Math.hypot(e.clientX - panStartClient.x, e.clientY - panStartClient.y) < PAN_THRESHOLD) {
+            return; // still inside tap tolerance, let it become a click
+          }
+          panEngaged = true;
+          try { container.setPointerCapture?.(e.pointerId); } catch (_) {}
+          panLast = svgCoordsFromEvent(e);
+        }
         const c = svgCoordsFromEvent(e);
         if (c) {
           mapViewBox.x -= (c.x - panLast.x);
@@ -2014,7 +2030,7 @@ function attachMapPanZoom() {
   const releasePointer = e => {
     pointers.delete(e.pointerId);
     if (pointers.size < 2) { pinchStartDist = 0; pinchCenterSvg = null; }
-    if (pointers.size === 0) panLast = null;
+    if (pointers.size === 0) { panLast = null; panStartClient = null; panEngaged = false; }
   };
   container.addEventListener('pointerup', releasePointer);
   container.addEventListener('pointercancel', releasePointer);
